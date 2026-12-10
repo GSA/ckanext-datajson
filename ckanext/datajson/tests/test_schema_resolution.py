@@ -185,7 +185,7 @@ def test_harvester_validation_error_message(validator_schema, dataset):
     ('non-federal', '1.0', 'non-federal', 'single_entry.json'),
 ])
 def test_harvester_uses_shared_validator(monkeypatch, validator_schema, schema_version,
-                                        schema_type, level):
+                                         schema_type, level):
     from ckanext.datajson import datajson
 
     shared_get_validator = datajson.get_validator
