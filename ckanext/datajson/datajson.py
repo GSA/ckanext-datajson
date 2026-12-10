@@ -12,15 +12,12 @@ from ckan.lib.search import rebuild
 from ckanext.harvest.model import HarvestObject, HarvestObjectError, HarvestObjectExtra
 from ckanext.harvest.harvesters.base import HarvesterBase
 from ckanext.datajson.exceptions import ParentNotHarvestedException
+from ckanext.datajson.helpers import get_validator
 import uuid
 import hashlib
 import json
 import yaml
-import os
 import sansjson
-
-from jsonschema.validators import Draft4Validator
-from jsonschema import FormatChecker
 
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy import case
@@ -365,21 +362,17 @@ class DatasetHarvesterBase(HarvesterBase):
     def _validate_dataset(self, validator_schema, schema_version, dataset):
         if validator_schema == 'non-federal':
             if schema_version == '1.1':
-                file_path = 'pod_schema/non-federal-v1.1/dataset-non-federal.json'
+                schema_type, level = 'non-federal-v1.1', 'dataset-non-federal.json'
             else:
-                file_path = 'pod_schema/non-federal/single_entry.json'
+                schema_type, level = 'non-federal', 'single_entry.json'
         else:
             if schema_version == '1.1':
-                file_path = 'pod_schema/federal-v1.1/dataset.json'
+                schema_type, level = 'federal-v1.1', 'dataset.json'
             else:
-                file_path = 'pod_schema/single_entry.json'
-
-        with open(os.path.join(
-                os.path.dirname(__file__), file_path)) as json_file:
-            schema = json.load(json_file)
+                schema_type, level = '', 'single_entry.json'
 
         msg = ";"
-        errors = Draft4Validator(schema, format_checker=FormatChecker()).iter_errors(dataset)
+        errors = get_validator(schema_type, level).iter_errors(dataset)
         count = 0
         for error in errors:
             count += 1
