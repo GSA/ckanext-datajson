@@ -160,8 +160,6 @@ class Package2Pod(object):
         import os
         import sys
 
-        global currentPackageOrg
-
         try:
             # When saved from UI DataQuality value is stored as "on" instead of True.
             # Check if value is "on" and replace it with True.

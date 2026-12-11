@@ -281,7 +281,7 @@ def write_zip(data, error=None, errors_json=None, zip_name='data'):
     zip_name: the name to use for the zip file
     """
     import zipfile
-    global _errors_json, _zip_name
+    global _zip_name
 
     o = io.BytesIO()
     zf = zipfile.ZipFile(o, mode='w')

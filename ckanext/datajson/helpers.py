@@ -153,19 +153,57 @@ def is_redacted(value):
     return isinstance(value, str) and REDACTED_REGEX.match(value)
 
 
+def _register_schema_ids(schema, store, base_uri):
+    """Register bundled Draft 4 IDs, including IDs on embedded schemas."""
+    from urllib.parse import urldefrag, urljoin
+
+    if isinstance(schema, dict):
+        if 'id' in schema:
+            base_uri = urljoin(base_uri, schema['id'])
+            uri, fragment = urldefrag(base_uri)
+            store[base_uri if fragment else uri] = schema
+        for value in schema.values():
+            _register_schema_ids(value, store, base_uri)
+    elif isinstance(schema, list):
+        for value in schema:
+            _register_schema_ids(value, store, base_uri)
+
+
+def _reject_remote_schema(uri):
+    """Fail closed rather than fetch an unregistered HTTP(S) schema."""
+    from jsonschema.exceptions import RefResolutionError
+
+    raise RefResolutionError('Remote schema resolution is disabled')
+
+
 def get_validator(schema_type="federal-v1.1", level='dataset.json'):
     """
-    Get POD json validator object
+    Get a POD json validator using only bundled HTTP(S) schema resources.
     :param schema_type: str
     :return: obj
     """
     import os
-    from jsonschema import Draft4Validator, FormatChecker
+    from jsonschema import Draft4Validator, FormatChecker, RefResolver
+    from urllib.parse import urljoin
 
     schema_path = os.path.join(os.path.dirname(__file__), 'pod_schema', schema_type, level)
-    with open(schema_path, 'r') as schema:
-        schema = json.loads(schema.read())
-        return Draft4Validator(schema, format_checker=FormatChecker())
+    with open(schema_path, 'r') as schema_file:
+        schema = json.load(schema_file)
+
+    # Keep variants separate: federal and non-federal embedded IDs overlap.
+    store = {}
+    for filename in sorted(os.listdir(os.path.dirname(schema_path))):
+        if filename.endswith('.json'):
+            with open(os.path.join(os.path.dirname(schema_path), filename), 'r') as schema_file:
+                resource = json.load(schema_file)
+            resource_uri = urljoin(schema.get('id', ''), filename)
+            store[resource_uri] = resource
+            _register_schema_ids(resource, store, resource_uri)
+
+    resolver = RefResolver.from_schema(
+        schema, store=store,
+        handlers={'http': _reject_remote_schema, 'https': _reject_remote_schema})
+    return Draft4Validator(schema, resolver=resolver, format_checker=FormatChecker())
 
 
 def uglify(key):
